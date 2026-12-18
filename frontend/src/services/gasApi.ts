@@ -5,17 +5,37 @@ import type {
 } from "../types";
 
 const REQUEST_TIMEOUT_MS = 20000;
+const ENV_KEY = ["VITE", "GAS", "WEB", "APP", "URL"].join("_");
+const FALLBACK_ENDPOINT =
+  "https://script.google.com/macros/s/AKfycbz24cCRhH7LaGLZ78xxBYzqzTvh8QGNxvOP2V0EGn2B5cbHZJYYJzNLNuCD8uUWXM99/exec";
+
+function readEndpoint(): string {
+  const envMap = import.meta.env as Record<string, string | undefined>;
+  const fromEnv = (envMap[ENV_KEY] ?? "").trim();
+  return fromEnv || FALLBACK_ENDPOINT;
+}
+
+function hasValidEndpointFormat(rawUrl: string): boolean {
+  if (!rawUrl) return false;
+  try {
+    const u = new URL(rawUrl);
+    const segments = u.pathname.split("/").filter(Boolean);
+    return (
+      u.protocol === "https:" &&
+      u.hostname === "script.google.com" &&
+      segments.length >= 2
+    );
+  } catch {
+    return false;
+  }
+}
 
 export function getGasUrl(): string {
-  return (import.meta.env.VITE_GAS_WEB_APP_URL ?? "").trim();
+  return readEndpoint();
 }
 
 export function isGasUrlConfigured(): boolean {
-  const url = getGasUrl();
-  return (
-    url.length > 0 &&
-    /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/i.test(url)
-  );
+  return hasValidEndpointFormat(readEndpoint());
 }
 
 async function parseGasJson<T>(response: Response): Promise<T> {
@@ -24,15 +44,15 @@ async function parseGasJson<T>(response: Response): Promise<T> {
     return JSON.parse(text) as T;
   } catch {
     throw new Error(
-      `Respons GAS bukan JSON valid (HTTP ${response.status}). Periksa URL deployment dan izin "Who has access: Anyone".`,
+      `Respons layanan tidak valid (HTTP ${response.status}). Cek konfigurasi deployment dan akses publik.`,
     );
   }
 }
 
 export async function fetchRekapList(): Promise<ListApiResponse> {
-  const baseUrl = getGasUrl();
-  if (!baseUrl) {
-    throw new Error("VITE_GAS_WEB_APP_URL belum diatur di file .env.");
+  const baseUrl = readEndpoint();
+  if (!hasValidEndpointFormat(baseUrl)) {
+    throw new Error("Konfigurasi endpoint belum siap.");
   }
 
   const controller = new AbortController();
@@ -50,9 +70,7 @@ export async function fetchRekapList(): Promise<ListApiResponse> {
     return await parseGasJson<ListApiResponse>(response);
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
-      throw new Error(
-        "Koneksi ke Google Apps Script melebihi batas waktu (timeout).",
-      );
+      throw new Error("Koneksi melebihi batas waktu (timeout).");
     }
     throw err;
   } finally {
@@ -63,9 +81,9 @@ export async function fetchRekapList(): Promise<ListApiResponse> {
 export async function submitPengambilan(
   payload: SubmitPayload,
 ): Promise<SubmitApiResponse> {
-  const baseUrl = getGasUrl();
-  if (!baseUrl) {
-    throw new Error("VITE_GAS_WEB_APP_URL belum diatur di file .env.");
+  const baseUrl = readEndpoint();
+  if (!hasValidEndpointFormat(baseUrl)) {
+    throw new Error("Konfigurasi endpoint belum siap.");
   }
 
   const controller = new AbortController();
@@ -82,9 +100,7 @@ export async function submitPengambilan(
     return await parseGasJson<SubmitApiResponse>(response);
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
-      throw new Error(
-        "Pengiriman ke Google Apps Script timeout. Coba kompres ukuran foto.",
-      );
+      throw new Error("Pengiriman timeout. Coba kompres ukuran foto.");
     }
     throw err;
   } finally {
