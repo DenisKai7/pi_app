@@ -1,4 +1,5 @@
-import React, { useMemo, useRef, useEffect, useState } from "react";
+import { useMemo, useRef, useEffect, useState } from "react";
+
 import { motion, AnimatePresence } from "framer-motion";
 import { Search, CheckCircle2, Clock, UserPlus, X } from "lucide-react";
 import type { ParticipantRecord } from "../types";

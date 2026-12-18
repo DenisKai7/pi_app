@@ -1,4 +1,3 @@
-import React from "react";
 import { motion } from "framer-motion";
 import { Check, ExternalLink, Plus } from "lucide-react";
 import type { SubmittedRecord } from "../types";
